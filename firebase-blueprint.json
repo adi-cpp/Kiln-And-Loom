@@ -1,0 +1,549 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Handmade craft item managed by the studio vendor and displayed publicly in the catalog.",
+      "type": "object",
+      "properties": {
+        "sku": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9-]+$",
+          "description": "Unique uppercase alphanumeric stock-keeping unit."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Display title of the handmade craft."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Ceramics", "Woodwork", "Textiles", "Metalwork", "Editions"],
+          "description": "Primary craft discipline."
+        },
+        "makerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Name of the artisan or studio crafting the piece."
+        },
+        "origin": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "City or region of origin."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1500,
+          "description": "Detailed craft story and care guidance."
+        },
+        "materials": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200,
+          "description": "Primary natural materials and glazes."
+        },
+        "dimensions": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Physical dimensions and weight."
+        },
+        "priceCents": {
+          "type": "integer",
+          "description": "Unit price in US cents (100 to 5000000)."
+        },
+        "stock": {
+          "type": "integer",
+          "description": "Current available inventory quantity (0 to 10000)."
+        },
+        "lowStockThreshold": {
+          "type": "integer",
+          "description": "Threshold triggering low-stock notice in the vendor dashboard."
+        },
+        "leadTime": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Dispatch or crafting lead time."
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Relative asset path or https URL, or empty for bespoke SVG editions."
+        },
+        "visualKey": {
+          "type": "string",
+          "enum": ["photo", "glaze_sampler", "linen_swatch", "wood_grain"],
+          "description": "Fallback or bespoke inline visual key when no photo is used."
+        },
+        "editionLabel": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional single quiet label such as Limited Run or Small Batch."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "draft", "archived"],
+          "description": "Catalog visibility status."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the product appears first in the storefront showcase."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the vendor admin who created the listing."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "sku",
+        "title",
+        "category",
+        "makerName",
+        "origin",
+        "description",
+        "materials",
+        "dimensions",
+        "priceCents",
+        "stock",
+        "lowStockThreshold",
+        "leadTime",
+        "imageUrl",
+        "visualKey",
+        "editionLabel",
+        "status",
+        "featured",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer review tied to a parent product subcollection without PII.",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent product document ID."
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified signed-in reviewer."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Public display name shown alongside the review."
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Star rating between 1 and 5."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Short review headline."
+        },
+        "body": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1200,
+          "description": "Detailed review prose."
+        },
+        "verifiedPurchase": {
+          "type": "boolean",
+          "description": "Whether the reviewer provided an order reference verified at submission."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "productId",
+        "authorId",
+        "authorName",
+        "rating",
+        "title",
+        "body",
+        "verifiedPurchase",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Private customer order record containing shipping PII and payment verification metadata.",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^KL-[0-9]{4}-[A-Z0-9]{4,8}$",
+          "description": "Human-readable order identifier matching tracking document ID."
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the purchasing customer."
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Recipient full name (PII)."
+        },
+        "customerEmail": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Contact email address (PII)."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 30,
+          "description": "Delivery contact phone number (PII)."
+        },
+        "shippingAddress": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 300,
+          "description": "Street address, city, and region (PII)."
+        },
+        "postalCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "description": "Postal or ZIP code (PII)."
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of up to 20 purchased line-item snapshots."
+        },
+        "subtotalCents": {
+          "type": "integer",
+          "description": "Server-computed subtotal in cents."
+        },
+        "shippingCents": {
+          "type": "integer",
+          "description": "Server-computed shipping fee in cents."
+        },
+        "taxCents": {
+          "type": "integer",
+          "description": "Server-computed tax amount in cents."
+        },
+        "totalCents": {
+          "type": "integer",
+          "description": "Server-computed final total in cents."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["stripe", "sandbox", "cod"],
+          "description": "Payment settlement method."
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["authorized", "pending_cod", "paid", "refunded"],
+          "description": "Current settlement status without storing PAN or CVV."
+        },
+        "paymentReference": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 120,
+          "description": "Server-verified payment intent or authorization reference."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "crafting", "packed", "shipped", "delivered", "cancelled"],
+          "description": "Fulfillment lifecycle stage."
+        },
+        "carrier": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Shipping carrier name once dispatched."
+        },
+        "trackingCode": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Carrier parcel tracking code."
+        },
+        "estimatedDelivery": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Estimated arrival date label."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Optional gift or delivery instructions."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "orderNumber",
+        "customerId",
+        "customerName",
+        "customerEmail",
+        "phone",
+        "shippingAddress",
+        "postalCode",
+        "items",
+        "subtotalCents",
+        "shippingCents",
+        "taxCents",
+        "totalCents",
+        "paymentMethod",
+        "paymentStatus",
+        "paymentReference",
+        "status",
+        "carrier",
+        "trackingCode",
+        "estimatedDelivery",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrackingSnapshot": {
+      "title": "TrackingSnapshot",
+      "description": "Non-PII public lookup record keyed strictly by orderNumber for order tracking.",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^KL-[0-9]{4}-[A-Z0-9]{4,8}$",
+          "description": "Public order lookup number matching document ID."
+        },
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Reference ID of the companion private order document."
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the customer who placed the order."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "crafting", "packed", "shipped", "delivered", "cancelled"],
+          "description": "Current fulfillment stage."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Total quantity of crafted items in the parcel."
+        },
+        "totalCents": {
+          "type": "integer",
+          "description": "Order total in US cents."
+        },
+        "carrier": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Shipping carrier name."
+        },
+        "trackingCode": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Carrier tracking code."
+        },
+        "estimatedDelivery": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Estimated delivery window."
+        },
+        "itemSummaries": {
+          "type": "array",
+          "description": "Bounded non-PII list of item title and quantity labels."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "orderNumber",
+        "orderId",
+        "customerId",
+        "status",
+        "itemCount",
+        "totalCents",
+        "carrier",
+        "trackingCode",
+        "estimatedDelivery",
+        "itemSummaries",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private customer account preferences and shipping defaults isolated per user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Matches authenticated Firebase UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Customer display name."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Verified account email (PII)."
+        },
+        "defaultPhone": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Saved phone number (PII)."
+        },
+        "defaultAddress": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Saved street address (PII)."
+        },
+        "defaultPostalCode": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Saved postal code (PII)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "defaultPhone",
+        "defaultAddress",
+        "defaultPostalCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MetaSentinel": {
+      "title": "MetaSentinel",
+      "description": "One-time studio catalog seed sentinel.",
+      "type": "object",
+      "properties": {
+        "seeded": {
+          "type": "boolean",
+          "description": "True once initial studio catalog has been seeded."
+        },
+        "seededBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who initialized the catalog."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": ["seeded", "seededBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public craft catalog managed by studio admins."
+    },
+    "/products/{productId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Public customer reviews scoped under each product."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Private order records containing customer PII and payment references."
+    },
+    "/tracking/{orderNumber}": {
+      "schema": { "$ref": "#/entities/TrackingSnapshot" },
+      "description": "Publicly queryable by exact orderNumber only; contains zero PII."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and saved shipping details."
+    },
+    "/meta/{docId}": {
+      "schema": { "$ref": "#/entities/MetaSentinel" },
+      "description": "One-time catalog seeding flag."
+    }
+  }
+}

@@ -1,0 +1,345 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOrderNumber(num) {
+      return num is string && num.size() >= 6 && num.size() <= 32 && num.matches('^KL-[0-9]{4}-[A-Z0-9]{4,8}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'aadityasaini2022@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints (no existing()/diff() inside helpers) ---
+    function isValidProduct(data) {
+      let allowedKeys = [
+        'sku', 'title', 'category', 'makerName', 'origin', 'description',
+        'materials', 'dimensions', 'priceCents', 'stock', 'lowStockThreshold',
+        'leadTime', 'imageUrl', 'visualKey', 'editionLabel', 'status',
+        'featured', 'ownerId', 'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll(allowedKeys) &&
+        data.keys().hasOnly(allowedKeys) &&
+        data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40 && data.sku.matches('^[A-Z0-9-]+$') &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.category in ['Ceramics', 'Woodwork', 'Textiles', 'Metalwork', 'Editions'] &&
+        data.makerName is string && data.makerName.size() >= 2 && data.makerName.size() <= 80 &&
+        data.origin is string && data.origin.size() >= 2 && data.origin.size() <= 80 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 1500 &&
+        data.materials is string && data.materials.size() >= 2 && data.materials.size() <= 200 &&
+        data.dimensions is string && data.dimensions.size() >= 2 && data.dimensions.size() <= 120 &&
+        data.priceCents is int && data.priceCents >= 100 && data.priceCents <= 5000000 &&
+        data.stock is int && data.stock >= 0 && data.stock <= 10000 &&
+        data.lowStockThreshold is int && data.lowStockThreshold >= 0 && data.lowStockThreshold <= 500 &&
+        data.leadTime is string && data.leadTime.size() >= 2 && data.leadTime.size() <= 80 &&
+        data.imageUrl is string && data.imageUrl.size() <= 400 &&
+        data.visualKey in ['photo', 'glaze_sampler', 'linen_swatch', 'wood_grain'] &&
+        data.editionLabel is string && data.editionLabel.size() <= 40 &&
+        data.status in ['active', 'draft', 'archived'] &&
+        data.featured is bool &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      let allowedKeys = [
+        'productId', 'authorId', 'authorName', 'rating',
+        'title', 'body', 'verifiedPurchase', 'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll(allowedKeys) &&
+        data.keys().hasOnly(allowedKeys) &&
+        isValidId(data.productId) &&
+        isValidId(data.authorId) &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+        data.body is string && data.body.size() >= 10 && data.body.size() <= 1200 &&
+        data.verifiedPurchase is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      let allowedKeys = [
+        'orderNumber', 'customerId', 'customerName', 'customerEmail', 'phone',
+        'shippingAddress', 'postalCode', 'items', 'subtotalCents', 'shippingCents',
+        'taxCents', 'totalCents', 'paymentMethod', 'paymentStatus', 'paymentReference',
+        'status', 'carrier', 'trackingCode', 'estimatedDelivery', 'notes',
+        'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll(allowedKeys) &&
+        data.keys().hasOnly(allowedKeys) &&
+        isValidOrderNumber(data.orderNumber) &&
+        isValidId(data.customerId) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100 &&
+        data.customerEmail is string && data.customerEmail.size() >= 5 && data.customerEmail.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 30 &&
+        data.shippingAddress is string && data.shippingAddress.size() >= 8 && data.shippingAddress.size() <= 300 &&
+        data.postalCode is string && data.postalCode.size() >= 3 && data.postalCode.size() <= 20 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 20 && data.items[0] is map &&
+        data.subtotalCents is int && data.subtotalCents >= 100 && data.subtotalCents <= 100000000 &&
+        data.shippingCents is int && data.shippingCents >= 0 && data.shippingCents <= 50000 &&
+        data.taxCents is int && data.taxCents >= 0 && data.taxCents <= 20000000 &&
+        data.totalCents is int && data.totalCents == (data.subtotalCents + data.shippingCents + data.taxCents) &&
+        data.paymentMethod in ['stripe', 'sandbox', 'cod'] &&
+        data.paymentStatus in ['authorized', 'pending_cod', 'paid', 'refunded'] &&
+        data.paymentReference is string && data.paymentReference.size() >= 4 && data.paymentReference.size() <= 120 &&
+        data.status in ['confirmed', 'crafting', 'packed', 'shipped', 'delivered', 'cancelled'] &&
+        data.carrier is string && data.carrier.size() <= 80 &&
+        data.trackingCode is string && data.trackingCode.size() <= 80 &&
+        data.estimatedDelivery is string && data.estimatedDelivery.size() <= 40 &&
+        data.notes is string && data.notes.size() <= 400 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTracking(data) {
+      let allowedKeys = [
+        'orderNumber', 'orderId', 'customerId', 'status', 'itemCount',
+        'totalCents', 'carrier', 'trackingCode', 'estimatedDelivery',
+        'itemSummaries', 'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll(allowedKeys) &&
+        data.keys().hasOnly(allowedKeys) &&
+        isValidOrderNumber(data.orderNumber) &&
+        isValidId(data.orderId) &&
+        isValidId(data.customerId) &&
+        data.status in ['confirmed', 'crafting', 'packed', 'shipped', 'delivered', 'cancelled'] &&
+        data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 400 &&
+        data.totalCents is int && data.totalCents >= 100 && data.totalCents <= 120000000 &&
+        data.carrier is string && data.carrier.size() <= 80 &&
+        data.trackingCode is string && data.trackingCode.size() <= 80 &&
+        data.estimatedDelivery is string && data.estimatedDelivery.size() <= 40 &&
+        data.itemSummaries is list && data.itemSummaries.size() >= 1 && data.itemSummaries.size() <= 20 && data.itemSummaries[0] is string &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      let allowedKeys = [
+        'uid', 'displayName', 'email', 'defaultPhone',
+        'defaultAddress', 'defaultPostalCode', 'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll(allowedKeys) &&
+        data.keys().hasOnly(allowedKeys) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+        data.defaultPhone is string && data.defaultPhone.size() <= 30 &&
+        data.defaultAddress is string && data.defaultAddress.size() <= 300 &&
+        data.defaultPostalCode is string && data.defaultPostalCode.size() <= 20 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMetaSentinel(data) {
+      let allowedKeys = ['seeded', 'seededBy', 'updatedAt'];
+      return data.keys().hasAll(allowedKeys) &&
+        data.keys().hasOnly(allowedKeys) &&
+        data.seeded is bool &&
+        isValidId(data.seededBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Startup connectivity probe
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Read-only admin lookup table (cannot self-promote via client)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list, write: if false;
+    }
+
+    // One-time catalog seed flag
+    match /meta/{docId} {
+      allow get: if isValidId(docId) && docId == 'seeded';
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(docId) && docId == 'seeded' &&
+        isValidMetaSentinel(incoming()) &&
+        incoming().seededBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidMetaSentinel(incoming()) && isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['seeded', 'updatedAt']) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Public craft catalog (no PII)
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if existing().status == 'active' || isAdmin();
+
+      allow create: if isAdmin() && isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() && isValidId(productId) && isValidProduct(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin full listing edit
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'sku', 'title', 'category', 'makerName', 'origin', 'description',
+            'materials', 'dimensions', 'priceCents', 'stock', 'lowStockThreshold',
+            'leadTime', 'imageUrl', 'visualKey', 'editionLabel', 'status',
+            'featured', 'updatedAt'
+          ])) ||
+          // Tier 2: Verified customer checkout downward-only stock deduction
+          (incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']) &&
+            incoming().stock < existing().stock &&
+            incoming().stock >= 0 &&
+            (existing().stock - incoming().stock) <= 20)
+        );
+
+      allow delete: if isAdmin() && isValidId(productId);
+
+      // Subcollection: Public customer reviews (zero PII, Master Gate)
+      match /reviews/{reviewId} {
+        allow get: if isValidId(productId) && isValidId(reviewId);
+        allow list: if true;
+
+        allow create: if isVerified() && isValidId(productId) && isValidId(reviewId) &&
+          isValidReview(incoming()) &&
+          incoming().productId == productId &&
+          incoming().authorId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/products/$(productId));
+
+        allow update: if isVerified() && isValidId(productId) && isValidId(reviewId) &&
+          isValidReview(incoming()) &&
+          incoming().productId == existing().productId &&
+          incoming().authorId == existing().authorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (isAdmin() || existing().authorId == request.auth.uid) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'title', 'body', 'updatedAt']);
+
+        allow delete: if isVerified() && isValidId(productId) && isValidId(reviewId) &&
+          (isAdmin() || existing().authorId == request.auth.uid);
+      }
+    }
+
+    // Private orders collection containing customer PII
+    match /orders/{orderId} {
+      allow get: if isVerified() && isValidId(orderId) &&
+        (isAdmin() || existing().customerId == request.auth.uid);
+      allow list: if isVerified() &&
+        (isAdmin() || existing().customerId == request.auth.uid);
+
+      allow create: if isVerified() && isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().customerId == request.auth.uid &&
+        incoming().orderNumber == orderId &&
+        incoming().status == 'confirmed' &&
+        incoming().paymentStatus in ['authorized', 'pending_cod'] &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/tracking/$(incoming().orderNumber));
+
+      allow update: if isVerified() && isValidId(orderId) && isValidOrder(incoming()) &&
+        isAdmin() &&
+        incoming().customerId == existing().customerId &&
+        incoming().orderNumber == existing().orderNumber &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().subtotalCents == existing().subtotalCents &&
+        incoming().totalCents == existing().totalCents &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'paymentStatus', 'carrier', 'trackingCode', 'estimatedDelivery', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Public non-PII tracking lookup keyed strictly by exact orderNumber
+    match /tracking/{orderNumber} {
+      allow get: if isValidOrderNumber(orderNumber);
+      allow list: if false;
+
+      allow create: if isVerified() && isValidOrderNumber(orderNumber) &&
+        isValidTracking(incoming()) &&
+        incoming().orderNumber == orderNumber &&
+        incoming().customerId == request.auth.uid &&
+        incoming().status == 'confirmed' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId));
+
+      allow update: if isVerified() && isValidOrderNumber(orderNumber) && isValidTracking(incoming()) &&
+        isAdmin() &&
+        incoming().orderNumber == existing().orderNumber &&
+        incoming().orderId == existing().orderId &&
+        incoming().customerId == existing().customerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'carrier', 'trackingCode', 'estimatedDelivery', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Private customer shipping profiles
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if false;
+
+      allow create: if isVerified() && isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() && isValidId(userId) && isValidUserProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'defaultPhone', 'defaultAddress', 'defaultPostalCode', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

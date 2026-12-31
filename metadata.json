@@ -1,0 +1,6 @@
+{
+  "name": "Kiln & Loom",
+  "description": "Direct-from-atelier e-commerce for handmade ceramics, woodwork, textiles, and metalwork with secure checkout, customer reviews, order tracking, and vendor inventory management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
